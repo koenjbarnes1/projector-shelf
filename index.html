@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Projector shelf</title>
-<meta name="claude:search" content="A personal show catalogue and watch tracker for a TV or projector, controlled with a remote. Browse lots of anime and TV shows sorted by your taste, track episodes and watch history, keep favourite characters, get suggestions from your history, and sync the list to a private GitHub repository. Dark streaming-app look with rotating banners and poster rows.">
+<meta name="claude:search" content="A personal show catalogue and watch tracker for a TV or projector, controlled with a remote. Browse lots of anime and TV shows sorted by your taste, track episodes and watch history, keep favourite characters, get suggestions from your history, and sync the list to a private GitHub repository. Includes a row of website shortcuts you add yourself, shown with their logos. Dark streaming-app look with rotating banners and poster rows.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -224,6 +224,23 @@ main{overflow-y:auto;overflow-x:hidden;padding-bottom:72px}
 .steps h2{font-size:18px;margin:0 0 10px}
 .steps ol{margin:0;padding-left:20px;display:grid;gap:8px;color:rgb(245 245 247/.85)}
 .steps code{background:var(--s2);padding:1px 6px;border-radius:5px;font-size:14px}
+/* links */
+.lk{width:clamp(150px,13vw,210px);text-decoration:none}
+.lkt{position:relative;aspect-ratio:16/10;border-radius:12px;display:grid;place-items:center;background:linear-gradient(150deg,hsl(var(--h) 28% 22%),hsl(var(--h) 30% 11%));overflow:hidden;transition:transform .2s cubic-bezier(.2,.7,.2,1)}
+.lkt span{font-size:40px;font-weight:800;color:rgb(255 255 255/.85)}
+.lkt img{position:absolute;inset:0;margin:auto;width:42%;height:auto;max-height:62%;object-fit:contain;border-radius:12px;filter:drop-shadow(0 6px 14px rgb(0 0 0/.4))}
+.lk:hover .lkt{transform:translateY(-4px)}
+.lk:focus-visible .lkt{transform:translateY(-6px);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+.lk.addcard .lkt{background:none;border:1.5px dashed var(--line);color:var(--mute);font-weight:600;font-size:14px}
+.lk.addcard .lkt div{display:grid;justify-items:center;gap:6px}
+.sec-h .link{margin-left:auto;font-size:14px}
+.lklist{display:grid;gap:2px;margin-top:28px}
+.lklist div{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lklist .lkt{width:96px}
+.lklist .lkt span{font-size:24px}
+.lklist small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lkrow{display:flex;gap:16px;align-items:center}
+.lkrow .lkt{width:120px;flex:none}
 #toast{position:fixed;z-index:40;bottom:32px;left:50%;translate:-50% 12px;background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s,translate .25s}
 #toast.on{opacity:1;translate:-50% 0}
 
@@ -269,6 +286,21 @@ main{overflow-y:auto;overflow-x:hidden;padding-bottom:72px}
 </section>
 
 <section class="ov" id="ovDtl" aria-label="Details"></section>
+
+<section class="ov" id="ovLink" aria-label="Links">
+  <div class="ov-top"><button class="x" data-close aria-label="Back" id="linkBack"></button></div>
+  <div class="sync pad">
+    <h1>Links</h1>
+    <p>Shortcuts to sites you use. They show on the Anime and Other pages with their logo.</p>
+    <form id="lkForm">
+      <label>Web address<input id="lkUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://"></label>
+      <label>Title<input id="lkTitle" autocomplete="off" placeholder="Name it shows"></label>
+      <div class="lkrow"><div class="lkt" id="lkPrev" style="--h:220"><span>?</span></div><label style="flex:1">Logo (optional, the site's own logo is used otherwise)<input id="lkImg" type="file" accept="image/*"></label></div>
+      <div class="btns" style="margin-top:4px"><button class="btn pri" id="lkSave">Add link</button><button class="btn" type="button" id="lkCancel" hidden>Cancel</button></div>
+    </form>
+    <div class="lklist" id="lkList"></div>
+  </div>
+</section>
 
 <section class="ov" id="ovSync" aria-label="Sync">
   <div class="ov-top"><button class="x" data-close aria-label="Back" id="syncBack"></button></div>
@@ -335,7 +367,7 @@ const NAV={anime:'Anime',other:'Other',done:'Finished',chars:'Characters'};
 for(const k in NAV)$('#n-'+k).innerHTML=ic(k)+NAV[k];
 $('#n-add').innerHTML=ic('plus')+'Add';
 $('#n-sync').innerHTML='<span class="dot" id="syDot">'+ic('cloud')+'</span>Sync';
-$('#syncBack').innerHTML=ic('back');
+$('#syncBack').innerHTML=ic('back');$('#linkBack').innerHTML=ic('back');
 $('#addBack').innerHTML=ic('back');
 $('#sIcon').innerHTML=ic('search');
 
@@ -367,11 +399,11 @@ if(!db||!Array.isArray(db.shows)){
     db.chars=SEED.chars.map(c=>({id:uid(),name:c.q,...c,sample:1}));
   }
 }
-db.del=db.del||{};db.hist=db.hist||[];
+db.del=db.del||{};db.hist=db.hist||[];db.links=db.links||[];
 let syncT=0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Storage is full. Try a smaller picture.')}clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),2500)};
 const markDel=x=>{db.del[x.id]=Date.now()};
-function logEv(s,e,n){db.hist.unshift({t:Date.now(),id:s.id,title:s.title||s.name,poster:s.poster||'',e,n});if(db.hist.length>400)db.hist.length=400}
+function logEv(s,e,n){db.hist.unshift({t:Date.now(),id:s.id,title:s.title||s.name,poster:s.poster||'',e,n,...(e==='ep'&&s.seasons?{l:epName(s,n)}:{})});if(db.hist.length>400)db.hist.length=400}
 const cacheGet=k=>{try{const v=JSON.parse(sessionStorage.getItem(k));return v}catch(e){return null}};
 const cacheSet=(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
@@ -400,7 +432,7 @@ async function tvBackdrop(o){
   return o;
 }
 async function tvExtras(o){
-  try{const eps=await fetch(`https://api.tvmaze.com/shows/${o.ext}/episodes`).then(r=>r.json());o.total=Array.isArray(eps)?eps.length:0}catch(e){}
+  try{const eps=await fetch(`https://api.tvmaze.com/shows/${o.ext}/episodes`).then(r=>r.json());if(Array.isArray(eps)){o.total=eps.length;const c={};eps.forEach(x=>{c[x.season]=(c[x.season]||0)+1});o.seasons=Object.keys(c).sort((a,b)=>a-b).map(k=>c[k])}}catch(e){}
   if(!o.banner)await tvBackdrop(o);
   return o;
 }
@@ -545,9 +577,13 @@ function poster(o,label,extra='',cls='',big=false){
 const pct=s=>s.total?Math.min(100,(s.ep/s.total)*100):0;
 const stars=n=>n?`<span class="stars">${Array.from({length:n},()=>ic('star')).join('')}</span>`:'';
 const genreTxt=o=>esc((o.genres||[]).slice(0,2).join(' · '));
+function se(s,n){const S=s.seasons;if(!S||!S.length||n<1)return null;let r=n;for(let i=0;i<S.length;i++){if(r<=S[i])return{s:i+1,e:r};r-=S[i]}return null}
+const epName=(s,n)=>{const x=se(s,n);return x?`S${x.s} E${x.e}`:`episode ${n}`};
 function epLine(s){
   if(s.status==='done')return s.done?'Finished '+s.done:'Finished';
   if(s.status==='plan')return s.total?s.total+' episodes':(s.year||'Not started');
+  const x=se(s,s.ep);if(x)return `Season ${x.s} · Episode ${x.e}`;
+  if(s.seasons&&!s.ep)return 'Not started';
   return s.total?`Episode ${s.ep} of ${s.total}`:`Episode ${s.ep}`;
 }
 function showCard(s){
@@ -602,7 +638,7 @@ function slide(o,on,i){
   const prog=saved?(o.total?`<div class="prog"><div class="bar"><i style="width:${pct(o)}%"></i></div>${esc(epLine(o))}</div>`:`<div class="prog">${esc(epLine(o))}</div>`):'';
   const k=reg(o);
   const tr=o.trailer?`<a class="btn" href="https://www.youtube.com/watch?v=${encodeURIComponent(o.trailer)}" target="_blank" rel="noopener">${ic('film')}Trailer</a>`:'';
-  const btns=saved?`<button class="btn pri" data-act="next" data-id="${esc(o.id)}">${ic('check')}Watched episode ${o.ep+1}</button>${tr}<button class="btn" data-show="${esc(o.id)}">${ic('info')}Details</button>`
+  const btns=saved?`<button class="btn pri" data-act="next" data-id="${esc(o.id)}">${ic('check')}Watched ${epName(o,o.ep+1)}</button>${tr}<button class="btn" data-show="${esc(o.id)}">${ic('info')}Details</button>`
     :`<button class="btn pri" data-act="quick" data-k="${k}" data-st="plan">${ic('plus')}My list</button>${tr}<button class="btn" data-prev="${k}">${ic('info')}Details</button>`;
   return `<div class="slide${on?' on':''}" ${on?'':'inert'}>${backdrop(o)}<div class="hero-in pad">${poster(o,o.title,'','',true)}<div class="txt">
     ${kick}<h1>${esc(o.title)}</h1><p class="meta">${metaLine(saved?{...o,match:0}:o)}</p>${o.summary?`<p class="syn">${esc(o.summary)}</p>`:''}${prog}<div class="btns">${btns}</div></div></div></div>`;
@@ -636,6 +672,7 @@ function pageWatch(kind){
   const feat=[...w.slice(0,3),...extra.slice(0,w.length?3:5)];
   let h=feat.length?hero(feat):`<div class="head pad"><div><h1>${kind==='anime'?'Anime':'Shows'}</h1><p>Loading what's popular…</p></div></div>`;
   h+=rowSec('Continue watching',w.map(showCard).join(''),w.length||null);
+  h+=linksRow();
   if(sd?.top?.length)h+=rowSec('Top picks for you',sd.top.map(sugCard).join(''));
   else if(kind==='anime'&&SUG.busy)h+=rowSec('Top picks for you',skel(8));
   h+=rowSec('My list',p.map(showCard).join('')+addCard(kind==='anime'?'Add anime':'Add a show'),p.length);
@@ -669,7 +706,7 @@ function pageDone(){
 function ago(t){const m=Math.round((Date.now()-t)/6e4);if(m<1)return'Just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';const d=Math.round(h/24);if(d<7)return d+' day'+(d>1?'s':'')+' ago';return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})}
 function histHTML(){
   const H=db.hist.slice(0,30);if(!H.length)return'';
-  const say=h=>h.e==='ep'?`Watched episode ${h.n} of <b>${esc(h.title)}</b>`:h.e==='done'?`Finished <b>${esc(h.title)}</b>`:h.e==='rate'?`Rated <b>${esc(h.title)}</b> ${'★'.repeat(h.n)}`:`Added <b>${esc(h.title)}</b> to ${h.n==='plan'?'My list':h.n==='done'?'Finished':'Continue watching'}`;
+  const say=h=>h.e==='ep'?`Watched ${esc(h.l||'episode '+h.n)} of <b>${esc(h.title)}</b>`:h.e==='done'?`Finished <b>${esc(h.title)}</b>`:h.e==='rate'?`Rated <b>${esc(h.title)}</b> ${'★'.repeat(h.n)}`:`Added <b>${esc(h.title)}</b> to ${h.n==='plan'?'My list':h.n==='done'?'Finished':'Continue watching'}`;
   return `<section class="sec pad"><div class="sec-h"><h2>History</h2><span>${db.hist.length}</span></div><div class="hist">${H.map(h=>`<div>${h.poster?img(h.poster):'<span class="ph"></span>'}<span>${say(h)}</span><small>${ago(h.t)}</small></div>`).join('')}</div></section>`;
 }
 function pageChars(){
@@ -750,7 +787,7 @@ async function pick(i){
   const s=await addShow(r,addStatus);if(!s)return;
   close('#ovAdd');setTab(s.status==='done'?'done':s.kind);toast('Added '+s.title);
 }
-function shrink(file,max=640){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);res(c.toDataURL('image/jpeg',.85))};im.onerror=rej;im.src=URL.createObjectURL(file)})}
+function shrink(file,max=640,type='image/jpeg'){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);res(c.toDataURL(type,.85))};im.onerror=rej;im.src=URL.createObjectURL(file)})}
 async function addManual(e){
   e.preventDefault();
   const t=$('#mTitle').value.trim();if(!t)return;
@@ -793,6 +830,7 @@ async function loadInfo(o){
       const ss=d._embedded?.seasons?.length;if(ss)facts.push([ss+' season'+(ss>1?'s':'')]);
       if(d.runtime||d.averageRuntime)facts.push([(d.runtime||d.averageRuntime)+' min episodes']);
       if(!o.banner)await tvBackdrop(o);
+      const sv=db.shows.find(x=>x.src==='tvmaze'&&x.ext===o.ext);const sl=(d._embedded?.seasons||[]).map(x=>x.episodeOrder||0).filter(Boolean);if(sv&&sl.length&&!sv.seasons){sv.seasons=sl;sv.total=sv.total||sl.reduce((a,b)=>a+b,0);save()}
       INFO[key]={facts,links:d.officialSite?[{site:'Official site',url:d.officialSite}]:[],
         people:(d._embedded?.cast||[]).slice(0,14).map(c=>({src:'tvmaze',ext:'c'+(c.character?.id||c.person?.id),name:c.character?.name||c.person?.name,poster:c.character?.image?.medium||c.person?.image?.medium||'',from:o.title,role:c.person?.name||''})),recs:[]};
     }
@@ -823,9 +861,9 @@ function drawDtl(keepFocus){
         ${links?`<div class="ctl"><div class="wide"><span>Where to watch</span><div class="btns" style="margin:0">${links}</div></div></div>`:''}`;
     }else{
       const st=(v,l)=>`<button class="chip" data-setst="${v}" aria-pressed="${o.status===v}">${l}</button>`;
-      ctl=`<div class="btns">${o.status!=='done'?`<button class="btn pri" data-act="inc">${ic('check')}Watched episode ${o.ep+1}</button>`:''}${tr}</div>
+      ctl=`<div class="btns">${o.status!=='done'?`<button class="btn pri" data-act="inc">${ic('check')}Watched ${epName(o,o.ep+1)}</button>`:''}${tr}</div>
       <div class="ctl">
-        <div><span>Progress</span><div class="step"><button class="rnd" data-act="dec" aria-label="One episode less">${ic('minus')}</button><b>${o.ep}${o.total?` <small>/ ${o.total}</small>`:''}</b><button class="rnd" data-act="inc" aria-label="One episode more">${ic('plus')}</button></div>
+        <div><span>Progress</span><div class="step"><button class="rnd" data-act="dec" aria-label="One episode less">${ic('minus')}</button><b>${se(o,o.ep)?(x=>`S${x.s} E${x.e}`)(se(o,o.ep)):o.ep}${o.total?` <small>/ ${o.total}</small>`:''}</b><button class="rnd" data-act="inc" aria-label="One episode more">${ic('plus')}</button></div>
           ${o.total?`<div class="bar" style="margin-top:14px;max-width:260px"><i style="width:${pct(o)}%"></i></div>`:''}</div>
         <div><span>Your rating</span><div class="rate">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" class="${n<=(o.rate||0)?'on':''}" aria-label="${n} star${n>1?'s':''}">${ic('star')}</button>`).join('')}</div></div>
         <div class="wide"><span>Status</span><div class="chips" style="margin:0">${st('watching','Watching')}${st('plan','Want to watch')}${st('done','Finished')}</div></div>
@@ -873,6 +911,45 @@ function dtlAct(a,el){
   o.updated=Date.now();save();render();drawDtl();($('#ovDtl '+keep)||$('#ovDtl .x')).focus({preventScroll:true});
 }
 
+/* ---------- links: shortcuts you add yourself ---------- */
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return''}};
+const favicon=h=>`https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=128`;
+function logoHTML(l){
+  const h=hostOf(l.url);const letter=esc((l.title||h||'?').trim().charAt(0).toUpperCase());
+  const src=l.logo||(h?favicon(h):'');
+  return `<div class="lkt" style="--h:${hue(h||l.title)}"><span>${letter}</span>${src?`<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(!this.src.startsWith('data:')&&this.naturalWidth<=16)this.remove()">`:''}</div>`;
+}
+function linksRow(){
+  const L=db.links;
+  const tiles=L.map(l=>`<a class="card lk" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${logoHTML(l)}<div class="cap"><b>${esc(l.title)}</b><small class="d">${esc(hostOf(l.url))}</small><small class="a">Open site</small></div></a>`).join('');
+  const add=`<button class="card lk addcard" data-act="links"><div class="lkt"><div>${ic('plus')}Add link</div></div><div class="cap"><b>&nbsp;</b></div></button>`;
+  return `<section class="sec"><div class="sec-h pad"><h2>Your links</h2>${L.length?`<span>${L.length}</span><button class="link" data-act="links">Edit links</button>`:''}</div><div class="row pad">${tiles}${add}</div></section>`;
+}
+let lkEdit=null,lkLogo=null,lkTitleTouched=false;
+function lkPreview(){const url=normUrl($('#lkUrl').value);$('#lkPrev').outerHTML=logoHTML({url:url||'',title:$('#lkTitle').value,logo:lkLogo}).replace('class="lkt"','class="lkt" id="lkPrev"')}
+function normUrl(v){v=v.trim();if(!v)return'';if(!/^https?:\/\//i.test(v))v='https://'+v;try{const u=new URL(v);return/^https?:$/.test(u.protocol)&&u.hostname.includes('.')?u.href:''}catch(e){return''}}
+function drawLinks(){
+  $('#lkList').innerHTML=db.links.map(l=>`<div>${logoHTML(l)}<span><b>${esc(l.title)}</b><small>${esc(l.url)}</small></span><span class="btns" style="margin:0"><button class="btn sm" data-lkedit="${esc(l.id)}">Edit</button><button class="btn sm del" data-lkdel="${esc(l.id)}">Remove</button></span></div>`).join('');
+}
+function resetLinkForm(){lkEdit=null;lkLogo=null;lkTitleTouched=false;$('#lkUrl').value='';$('#lkTitle').value='';$('#lkImg').value='';$('#lkSave').textContent='Add link';$('#lkCancel').hidden=true;lkPreview()}
+function openLinks(){resetLinkForm();drawLinks();$('#ovLink').classList.add('on');$('#lkUrl').focus()}
+$('#lkUrl').addEventListener('input',()=>{if(!lkTitleTouched){const h=hostOf(normUrl($('#lkUrl').value));const n=h.split('.')[0]||'';$('#lkTitle').value=n?n.charAt(0).toUpperCase()+n.slice(1):''}lkPreview()});
+$('#lkTitle').addEventListener('input',()=>{lkTitleTouched=true;lkPreview()});
+$('#lkImg').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{lkLogo=await shrink(f,160,'image/png');lkPreview()}catch(err){toast('Couldn\u2019t read that picture')}});
+$('#lkCancel').addEventListener('click',()=>{resetLinkForm();$('#lkUrl').focus()});
+$('#lkForm').addEventListener('submit',e=>{
+  e.preventDefault();const url=normUrl($('#lkUrl').value);if(!url)return toast('That web address doesn\u2019t look right');
+  const title=$('#lkTitle').value.trim()||hostOf(url);
+  if(lkEdit){const l=db.links.find(x=>x.id===lkEdit);if(l){Object.assign(l,{url,title,updated:Date.now()});if(lkLogo)l.logo=lkLogo}}
+  else db.links.push({id:uid(),url,title,logo:lkLogo||undefined,updated:Date.now()});
+  save();render();drawLinks();toast(lkEdit?'Link saved':'Added '+title);resetLinkForm();$('#lkUrl').focus();
+});
+$('#lkList').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-lkedit]'),dl=e.target.closest('[data-lkdel]');
+  if(ed){const l=db.links.find(x=>x.id===ed.dataset.lkedit);if(!l)return;lkEdit=l.id;lkLogo=null;lkTitleTouched=true;$('#lkUrl').value=l.url;$('#lkTitle').value=l.title;$('#lkSave').textContent='Save link';$('#lkCancel').hidden=false;lkPreview();$('#lkUrl').focus()}
+  if(dl){const i=db.links.findIndex(x=>x.id===dl.dataset.lkdel);if(i<0)return;if(dl.dataset.armed){markDel(db.links[i]);const t=db.links[i].title;db.links.splice(i,1);save();render();drawLinks();toast('Removed '+t);$('#lkUrl').focus()}else{dl.dataset.armed=1;dl.textContent='Press again to remove'}}
+});
+
 /* ---------- sync: the list lives in a private GitHub repo that Claude can also edit ---------- */
 const SK='myshelf.sync';
 let SY={};try{SY=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
@@ -881,7 +958,7 @@ const b64e=t=>{const b=new TextEncoder().encode(t);let s='';for(let i=0;i<b.leng
 const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 const stable=o=>Array.isArray(o)?'['+o.map(stable).join(',')+']':o&&typeof o==='object'?'{'+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+stable(o[k])).join(',')+'}':JSON.stringify(o);
 const noImg=x=>{const{img,...r}=x;return r};
-const exportDoc=()=>({v:1,shows:db.shows.map(noImg),chars:db.chars.map(noImg),del:db.del,hist:db.hist.slice(0,400)});
+const exportDoc=()=>({v:1,shows:db.shows.map(noImg),chars:db.chars.map(noImg),links:db.links,del:db.del,hist:db.hist.slice(0,400)});
 function ghReq(method,body){
   return fetch(`https://api.github.com/repos/${SY.repo}/contents/shelf.json`,{method,cache:'no-store',headers:{Authorization:'Bearer '+SY.token,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
 }
@@ -891,7 +968,9 @@ function mergeDoc(R){
   const merge=(L,Rl)=>{const m=new Map();for(const x of (Rl||[]).map(fix))m.set(x.id,x);
     for(const x of L){const r=m.get(x.id);if(!r||(x.updated||0)>=(r.updated||0))m.set(x.id,x);else m.set(x.id,x.img?{...r,img:x.img}:r)}
     return[...m.values()].filter(x=>!(del[x.id]&&del[x.id]>=(x.updated||0)))};
-  db.shows=merge(db.shows,R.shows);db.chars=merge(db.chars,R.chars);db.del=del;
+  db.shows=merge(db.shows,R.shows);db.chars=merge(db.chars,R.chars);
+  db.links=(()=>{const m=new Map();for(const x of R.links||[]){if(!x.id)x.id=uid();m.set(x.id,x)}for(const x of db.links){const r=m.get(x.id);if(!r||(x.updated||0)>=(r.updated||0))m.set(x.id,x)}return[...m.values()].filter(x=>x.url&&!(del[x.id]&&del[x.id]>=(x.updated||0)))})();
+  db.del=del;
   const hm=new Map();for(const h of [...(R.hist||[]),...db.hist])hm.set(h.t+'|'+h.id+'|'+h.e,h);
   db.hist=[...hm.values()].sort((a,b)=>b.t-a.t).slice(0,400);
 }
@@ -950,6 +1029,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.tab)return setTab(t.dataset.tab);
   if(t.id==='n-add'||t.dataset.add)return openAdd();
   if(t.id==='n-sync')return openSync();
+  if(t.dataset.act==='links')return openLinks();
   if(t.dataset.filter){doneFilter=t.dataset.filter;return render()}
   if(t.dataset.mode){addMode=t.dataset.mode;results=[];manual=false;drawOpts();runSearch();return $('#q').focus()}
   if(t.dataset.st&&!t.dataset.act){addStatus=t.dataset.st;drawOpts();return $(`[data-st="${addStatus}"]`).focus()}
@@ -974,7 +1054,7 @@ document.addEventListener('click',async e=>{
   if(a==='manual'){manual=true;drawRes();return $('#mTitle').focus()}
   if(a==='unmanual'){manual=false;drawRes();return $('#q').focus()}
   if(a==='clear'){[...db.shows,...db.chars].filter(x=>x.sample).forEach(markDel);db.shows=db.shows.filter(s=>!s.sample);db.chars=db.chars.filter(c=>!c.sample);save();render();ensureSug();return toast('Examples removed')}
-  if(a==='next'){const s=db.shows.find(x=>x.id===t.dataset.id);if(!s)return;s.ep++;delete s.sample;s.updated=Date.now();logEv(s,'ep',s.ep);if(s.total&&s.ep>=s.total){s.ep=s.total;s.status='done';s.done=today();logEv(s,'done');toast('Finished '+s.title)}else toast('Episode '+s.ep+' watched');save();render();return}
+  if(a==='next'){const s=db.shows.find(x=>x.id===t.dataset.id);if(!s)return;s.ep++;delete s.sample;s.updated=Date.now();logEv(s,'ep',s.ep);if(s.total&&s.ep>=s.total){s.ep=s.total;s.status='done';s.done=today();logEv(s,'done');toast('Finished '+s.title)}else toast('Watched '+epName(s,s.ep));save();render();return}
   if(t.dataset.prev)return openDtl({type:'prev',k:t.dataset.prev});
   if(t.dataset.show)return openDtl({type:'show',id:t.dataset.show});
   if(t.dataset.char)return openDtl({type:'char',id:t.dataset.char});
